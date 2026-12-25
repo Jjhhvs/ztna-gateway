@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Security Logs & Alerts{% endblock %}
+{% block topbar_title %}Real-Time Security Monitoring &amp; Audit Logs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Security Alerts &amp; Timestamped Audit Logs</h1>
+    <p>Monitor suspicious activities, denied access attempts, and authentication history.</p>
+  </div>
+</div>
+
+<!-- Security Alerts Panel -->
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-header">
+    <span class="card-title">Security Alerts</span>
+    <span class="badge badge-danger">{{ alerts | selectattr('is_resolved', 'equalto', 0) | list | length }} Open</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Title &amp; Description</th>
+          <th>User / IP</th>
+          <th>Created</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for al in alerts %}
+        <tr>
+          <td><span class="badge badge-{{ al.severity | lower }}">{{ al.severity }}</span></td>
+          <td>
+            <strong>{{ al.title }}</strong>
+            <div style="font-size: 0.8rem; color: var(--text-secondary);">{{ al.description }}</div>
+          </td>
+          <td>
+            {{ al.username or 'N/A' }}<br />
+            <code>{{ al.ip_address }}</code>
+          </td>
+          <td>{{ al.created_at }}</td>
+          <td>
+            {% if al.is_resolved %}
+              <span class="badge badge-success">Resolved</span>
+            {% else %}
+              <span class="badge badge-warning">Open</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if not al.is_resolved %}
+            <form method="POST" action="{{ url_for('admin.resolve_alert', alert_id=al.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-success btn-sm">Resolve</button>
+            </form>
+            {% else %}
+              <span style="font-size: 0.78rem; color: var(--text-muted);">{{ al.resolved_at }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No security alerts found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Filterable Audit Logs -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Timestamped Security Audit Trail</span>
+    <form method="GET" action="{{ url_for('admin.security_logs') }}" class="inline-actions">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for st in ['SUCCESS', 'FAILED', 'GRANTED', 'DENIED', 'STEP_UP', 'INFO'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+      <input
+        type="text"
+        name="username"
+        value="{{ username_filter }}"
+        placeholder="Filter username..."
+        class="form-control"
+        style="padding: 5px 10px; font-size: 0.82rem; width: 160px;"
+      />
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="{{ url_for('admin.security_logs') }}" class="btn btn-outline btn-sm">Reset</a>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>User</th>
+          <th>Event Type</th>
+          <th>Resource</th>
+          <th>IP / Device</th>
+          <th>Decision / Status</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.timestamp }}</td>
+          <td><strong>{{ log.username }}</strong></td>
+          <td><code>{{ log.event_type }}</code></td>
+          <td>{{ log.resource_name }}</td>
+          <td>
+            <code>{{ log.ip_address }}</code>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ log.device_info }}</div>
+          </td>
+          <td><span class="badge badge-{{ log.status | lower }}">{{ log.status }}</span></td>
+          <td>{{ log.reason }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No audit logs matched your filter criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

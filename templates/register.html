@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Register Account{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card">
+  <div class="auth-header">
+    <div class="brand-shield">ZT</div>
+    <h1>Create ZTNA Identity</h1>
+    <p>New accounts default to Employee role and Untrusted device status</p>
+  </div>
+
+  <form method="POST" action="{{ url_for('auth.register') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="platform_hint" value="" />
+    <input type="hidden" name="screen_hint" value="" />
+
+    <div class="form-group">
+      <label class="form-label" for="username">Username</label>
+      <input
+        type="text"
+        id="username"
+        name="username"
+        class="form-control"
+        value="{{ form_data.get('username', '') if form_data else '' }}"
+        placeholder="3-32 chars (letters, numbers, _ . -)"
+        required
+      />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="full_name">Full Name</label>
+      <input
+        type="text"
+        id="full_name"
+        name="full_name"
+        class="form-control"
+        value="{{ form_data.get('full_name', '') if form_data else '' }}"
+        placeholder="e.g. Ananya Sen"
+        required
+      />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="email">Email Address</label>
+      <input
+        type="email"
+        id="email"
+        name="email"
+        class="form-control"
+        value="{{ form_data.get('email', '') if form_data else '' }}"
+        placeholder="name@organization.local"
+        required
+      />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="regPassword">Password</label>
+      <input
+        type="password"
+        id="regPassword"
+        name="password"
+        class="form-control"
+        placeholder="Min 8 chars, upper, lower, digit"
+        required
+      />
+      <div class="password-meter">
+        <div class="password-meter-bar" id="passwordMeterBar"></div>
+      </div>
+      <div id="passwordMeterText" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 4px;">
+        Password Strength: Empty
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="confirm_password">Confirm Password</label>
+      <input
+        type="password"
+        id="confirm_password"
+        name="confirm_password"
+        class="form-control"
+        placeholder="Re-enter password"
+        required
+      />
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">Register Identity</button>
+  </form>
+
+  <p style="text-align: center; margin-top: 16px; font-size: 0.88rem; color: var(--text-secondary);">
+    Already registered? <a href="{{ url_for('auth.login') }}">Return to Login</a>
+  </p>
+</div>
+{% endblock %}

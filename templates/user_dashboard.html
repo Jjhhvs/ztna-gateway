@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}User Portal{% endblock %}
+{% block topbar_title %}User Portal &amp; Resource Center{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome, {{ user.full_name }}</h1>
+    <p>Identity verification status, simulated device posture, and protected enterprise resources.</p>
+  </div>
+  {% if user.role == 'admin' %}
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline">Open Security Operations Dashboard</a>
+  {% endif %}
+</div>
+
+<!-- Profile, Auth Status & Device Verification Cards -->
+<div class="grid-3">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Personal Profile</span>
+      <span class="badge badge-info">{{ user.role }}</span>
+    </div>
+    <p><strong>Username:</strong> {{ user.username }}</p>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p><strong>Account Status:</strong>
+      <span class="badge badge-success"><span class="status-dot pulse-green"></span>Active</span>
+    </p>
+    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 8px;">
+      Member since {{ user.created_at }}
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Authentication Status</span>
+      <span class="badge badge-success">Verified</span>
+    </div>
+    <p><strong>Credentials:</strong> <span class="badge badge-success">Password Hash Verified</span></p>
+    <p style="margin-top: 6px;"><strong>MFA (OTP):</strong> <span class="badge badge-success">Session Verified</span></p>
+    <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 10px;">
+      SECUREGATE continuously re-evaluates Identity, MFA, Device Trust, and RBAC on every request.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Device Verification Status</span>
+      {% if current_device %}
+        <span class="badge badge-{{ current_device.trust_status }}">{{ current_device.trust_status }}</span>
+      {% else %}
+        <span class="badge badge-warning">Unregistered</span>
+      {% endif %}
+    </div>
+    {% if current_device %}
+      <p><strong>Endpoint:</strong> {{ current_device.device_name }}</p>
+      <p><strong>Trust Level:</strong> <span class="badge badge-info">{{ current_device.trust_level }}</span></p>
+      <p><strong>Fingerprint:</strong> <code>{{ current_device.device_fingerprint[:14] }}...</code></p>
+      <p style="font-size: 0.78rem; color: var(--warning); margin-top: 8px;">
+        Simulated Device-Trust Check:
+        {% if current_device.trust_status == 'trusted' %}
+          Endpoint is trusted and permitted by Zero Trust policy.
+        {% elif current_device.trust_status == 'revoked' %}
+          Endpoint has been REVOKED by administrator policy.
+        {% elif current_device.trust_status == 'pending_review' %}
+          Verification requested &mdash; awaiting administrator trust approval.
+        {% else %}
+          Unknown/unverified device is flagged. Protected resources require administrator approval.
+        {% endif %}
+      </p>
+      {% if current_device.trust_status == 'untrusted' %}
+        <form method="POST" action="{{ url_for('user.request_device_verification') }}" style="margin-top: 10px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline btn-sm">Request Admin Device Verification</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Protected Resource Center -->
+{% if focus_section != 'devices' %}
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-header">
+    <span class="card-title">Protected Resource Center (Policy Engine Evaluated)</span>
+    <span class="badge badge-info">{{ resource_cards | length }} Resources</span>
+  </div>
+
+  <div class="grid-2" style="margin-bottom: 0;">
+    {% for item in resource_cards %}
+      {% set res = item.resource %}
+      {% set dec = item.decision %}
+      <div class="card" style="background: rgba(5, 10, 22, 0.75);">
+        <div class="card-header">
+          <div>
+            <div class="card-title">{{ res.name }}</div>
+            <div style="font-size: 0.78rem; color: var(--text-muted);">{{ res.category }} &bull; {{ res.endpoint_url }}</div>
+          </div>
+          <span class="badge badge-{{ res.sensitivity_level | lower }}">{{ res.sensitivity_level }}</span>
+        </div>
+
+        <p style="font-size: 0.87rem; color: var(--text-secondary); margin-bottom: 12px;">
+          {{ res.description }}
+        </p>
+
+        <div class="inline-actions" style="justify-content: space-between;">
+          <div>
+            <span class="badge badge-info">Min Role: {{ res.min_role }}</span>
+            {% if dec.decision == 'ACCESS GRANTED' %}
+              <span class="badge badge-granted">ACCESS GRANTED</span>
+            {% elif dec.decision == 'ADDITIONAL VERIFICATION REQUIRED' %}
+              <span class="badge badge-step_up">VERIFICATION REQUIRED</span>
+            {% else %}
+              <span class="badge badge-denied">ACCESS DENIED</span>
+            {% endif %}
+          </div>
+          <a href="{{ url_for('user.access_resource', slug=res.slug) }}" class="btn btn-sm {% if dec.granted %}btn-primary{% else %}btn-outline{% endif %}">
+            Access Resource
+          </a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Registered Devices Table -->
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-header">
+    <span class="card-title">My Devices (Simulated Posture Check)</span>
+    <span class="badge badge-info">{{ user_devices | length }} Device(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Device Name</th>
+          <th>Browser</th>
+          <th>OS</th>
+          <th>IP Address</th>
+          <th>Trust Level</th>
+          <th>Trust Status</th>
+          <th>Last Seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dev in user_devices %}
+        <tr>
+          <td>
+            {{ dev.device_name }}
+            {% if current_device and dev.id == current_device.id %}
+              <span class="badge badge-info">Current</span>
+            {% endif %}
+            {% if dev.is_flagged %}
+              <span class="badge badge-warning">Flagged</span>
+            {% endif %}
+          </td>
+          <td>{{ dev.browser }}</td>
+          <td>{{ dev.os_name }}</td>
+          <td><code>{{ dev.ip_address }}</code></td>
+          <td><span class="badge badge-info">{{ dev.trust_level }}</span></td>
+          <td><span class="badge badge-{{ dev.trust_status }}">{{ dev.trust_status }}</span></td>
+          <td>{{ dev.last_seen }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No devices registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recent Activity History -->
+{% if recent_logs %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Recent Activity History</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Event</th>
+          <th>Resource</th>
+          <th>Status</th>
+          <th>Policy Evaluation Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td>{{ log.timestamp }}</td>
+          <td><code>{{ log.event_type }}</code></td>
+          <td>{{ log.resource_name }}</td>
+          <td><span class="badge badge-{{ log.status | lower }}">{{ log.status }}</span></td>
+          <td>{{ log.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# SQLite runtime database & journal files
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+
+# Environment & IDE files
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Users & Policies{% endblock %}
+{% block topbar_title %}Administrator Control Panel &mdash; Users &amp; Policies{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Users &amp; Zero Trust Policy Management</h1>
+    <p>Manage registered accounts, assign RBAC roles, and configure per-resource access overrides.</p>
+  </div>
+  <input type="text" id="tableQuickSearch" class="form-control" style="max-width: 260px;" placeholder="Filter users..." />
+</div>
+
+<!-- Registered Users Table -->
+<div class="card" style="margin-bottom: 22px;">
+  <div class="card-header">
+    <span class="card-title">Registered Identities</span>
+    <span class="badge badge-info">{{ users | length }} Users</span>
+  </div>
+  <div class="table-responsive">
+    <table data-filterable="true">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Email</th>
+          <th>Current Role</th>
+          <th>Devices (Trusted)</th>
+          <th>Account</th>
+          <th>Manage Role</th>
+          <th>Status Control</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>
+            <strong>{{ u.username }}</strong>
+            <div style="font-size: 0.78rem; color: var(--text-secondary);">{{ u.full_name }}</div>
+          </td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge badge-info">{{ u.role }}</span></td>
+          <td>{{ u.device_count }} ({{ u.trusted_count }} trusted)</td>
+          <td>
+            {% if u.is_active %}
+              <span class="badge badge-success">Active</span>
+            {% else %}
+              <span class="badge badge-danger">Disabled</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.update_user_role', user_id=u.id) }}" class="inline-actions">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <select name="role" class="form-select form-select-sm">
+                <option value="employee" {% if u.role == 'employee' %}selected{% endif %}>employee</option>
+                <option value="analyst" {% if u.role == 'analyst' %}selected{% endif %}>analyst</option>
+                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+              </select>
+              <button type="submit" class="btn btn-outline btn-sm">Update</button>
+            </form>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.toggle_user_active', user_id=u.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              {% if u.is_active %}
+                <button type="submit" class="btn btn-danger btn-sm">Disable</button>
+              {% else %}
+                <button type="submit" class="btn btn-success btn-sm">Enable</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Explicit Resource Permission Policy Matrix -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Resource Access Permission Policies</span>
+    <span class="badge badge-info">Explicit Allow / Deny Overrides</span>
+  </div>
+  <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 14px;">
+    Assign explicit <strong>Allow</strong> or <strong>Deny</strong> rules per user and protected resource, or leave on <strong>Role Default</strong>.
+  </p>
+
+  <form method="POST" action="{{ url_for('admin.update_permission') }}" class="grid-3" style="align-items: end; margin-bottom: 18px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="permUser">Select User</label>
+      <select id="permUser" name="user_id" class="form-select" required>
+        {% for u in users %}
+          <option value="{{ u.id }}">{{ u.username }} ({{ u.role }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="permResource">Select Protected Resource</label>
+      <select id="permResource" name="resource_id" class="form-select" required>
+        {% for r in resources %}
+          <option value="{{ r.id }}">{{ r.name }} (Min: {{ r.min_role }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="inline-actions">
+      <select name="policy_mode" class="form-select" style="flex: 1;" required>
+        <option value="allow">Explicit ALLOW</option>
+        <option value="deny">Explicit DENY</option>
+        <option value="default">Role Default</option>
+      </select>
+      <button type="submit" class="btn btn-primary">Apply Policy</button>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>User</th>
+          {% for r in resources %}
+            <th>{{ r.name }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong> <span class="badge badge-info">{{ u.role }}</span></td>
+          {% for r in resources %}
+            {% set override = perm_map.get((u.id, r.id)) %}
+            <td>
+              {% if override == 1 %}
+                <span class="badge badge-success">Explicit Allow</span>
+              {% elif override == 0 %}
+                <span class="badge badge-danger">Explicit Deny</span>
+              {% else %}
+                <span class="badge badge-info">Role Default</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

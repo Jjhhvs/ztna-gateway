@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ decision.decision if decision else 'Access Blocked' }}{% endblock %}
+{% block topbar_title %}Zero Trust Policy Enforcement Decision{% endblock %}
+
+{% block content %}
+{% set is_step_up = decision and decision.decision == 'ADDITIONAL VERIFICATION REQUIRED' %}
+
+<div class="page-header">
+  <div>
+    <h1 style="color: {% if is_step_up %}#fcd34d{% else %}#fca5a5{% endif %};">
+      {{ decision.decision if decision else 'ACCESS DENIED' }}
+    </h1>
+    <p>
+      {% if resource %}
+        Policy evaluation blocked request to <strong>{{ resource.name }}</strong> (<code>{{ resource.endpoint_url }}</code>).
+      {% else %}
+        SECUREGATE Zero Trust Policy Enforcement prevented this request.
+      {% endif %}
+    </p>
+  </div>
+  {% if mfa_verified %}
+    <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline">Return to User Portal</a>
+  {% else %}
+    <a href="{{ url_for('auth.login') }}" class="btn btn-outline">Return to Login</a>
+  {% endif %}
+</div>
+
+<div class="alert {% if is_step_up %}alert-warning{% else %}alert-danger{% endif %}" style="margin-bottom: 20px;">
+  <span>
+    <strong>Policy Engine Reason:</strong> {{ decision.reason if decision else 'Unauthorized access attempt.' }}
+  </span>
+  <span class="badge {% if is_step_up %}badge-step_up{% else %}badge-denied{% endif %}">
+    {{ decision.decision if decision else 'ACCESS DENIED' }}
+  </span>
+</div>
+
+{% if decision and decision.checks %}
+<div class="card" style="margin-bottom: 20px;">
+  <div class="card-header">
+    <span class="card-title">Zero Trust Policy Evaluation Breakdown</span>
+  </div>
+  <div class="pillar-list">
+    {% for chk in decision.checks %}
+    <div class="pillar-item {% if chk.passed %}passed{% else %}failed{% endif %}">
+      <div>
+        <strong>{{ chk.pillar }}</strong>
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 3px;">{{ chk.detail }}</div>
+      </div>
+      <span class="badge {% if chk.status == 'PASS' %}badge-success{% elif chk.status == 'WARN' %}badge-warning{% else %}badge-danger{% endif %}">
+        {{ chk.status }}
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if is_step_up and current_device and current_device.trust_status == 'untrusted' %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">How to Resolve Additional Verification</span>
+  </div>
+  <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px;">
+    Your current endpoint (<strong>{{ current_device.device_name }}</strong>) is flagged as <code>untrusted</code>.
+    Submit it for administrator trust verification, or ask an administrator to mark it as <strong>Trusted</strong> in the Device Trust Management console.
+  </p>
+  <form method="POST" action="{{ url_for('user.request_device_verification') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="btn btn-warning">Submit Device for Admin Verification</button>
+  </form>
+</div>
+{% elif is_step_up and current_device and current_device.trust_status == 'pending_review' %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Verification Request Pending</span>
+  </div>
+  <p style="font-size: 0.9rem; color: var(--text-secondary);">
+    Your endpoint (<strong>{{ current_device.device_name }}</strong>) has already been submitted for administrator trust review. Access will be unlocked as soon as an administrator approves this device.
+  </p>
+</div>
+{% endif %}
+{% endblock %}

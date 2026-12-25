@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}SOC Dashboard{% endblock %}
+{% block topbar_title %}Security Operations Dashboard (SOC){% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><span class="status-dot pulse-green"></span>SECUREGATE SOC Overview</h1>
+    <p>Live SQLite security telemetry, active sessions, device trust metrics, and policy enforcement stats.</p>
+  </div>
+  <div class="inline-actions">
+    <a href="{{ url_for('admin.manage_devices') }}" class="btn btn-outline btn-sm">Review Devices</a>
+    <a href="{{ url_for('admin.security_logs') }}" class="btn btn-primary btn-sm">Full Audit Logs</a>
+  </div>
+</div>
+
+<!-- Live KPI Summary Cards -->
+<div class="grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Users</div>
+    <div class="kpi-value">{{ stats.total_users }}</div>
+    <div class="kpi-sub">Registered identities in SQLite</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Active Sessions</div>
+    <div class="kpi-value" style="color: var(--neon-cyan);">{{ stats.active_sessions }}</div>
+    <div class="kpi-sub">Live tracked gateway sessions</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Successful Auth</div>
+    <div class="kpi-value" style="color: var(--success);">{{ stats.login_success }}</div>
+    <div class="kpi-sub">Password &amp; MFA verifications</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Failed Auth</div>
+    <div class="kpi-value" style="color: var(--danger);">{{ stats.login_failed }}</div>
+    <div class="kpi-sub">Rejected login / OTP attempts</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Blocked / Step-Up</div>
+    <div class="kpi-value" style="color: var(--warning);">{{ stats.denied_access }}</div>
+    <div class="kpi-sub">Denied &amp; verification-required events</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Device Trust</div>
+    <div class="kpi-value">{{ stats.trusted_devices }} / {{ stats.trusted_devices + stats.untrusted_devices }}</div>
+    <div class="kpi-sub">Trusted vs Total endpoints ({{ stats.open_alerts }} open alerts)</div>
+  </div>
+</div>
+
+<!-- Interactive Charts -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Authentication &amp; ZTNA Decision Metrics</span>
+      <span class="badge badge-info">Live Data</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="authMetricsChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Device Trust Distribution</span>
+      <span class="badge badge-info">Posture Telemetry</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="deviceTrustChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Active Sessions & Recent Alerts -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Active Sessions</span>
+      <span class="badge badge-success">{{ active_sessions_list | length }} Active</span>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Device</th>
+            <th>MFA</th>
+            <th>Last Activity</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in active_sessions_list %}
+          <tr>
+            <td>
+              <strong>{{ s.username }}</strong> <span class="badge badge-info">{{ s.role }}</span>
+              {% if session.get('session_token') == s.session_token %}
+                <span class="badge badge-success">Current</span>
+              {% endif %}
+            </td>
+            <td>{{ s.device_name or 'Unknown' }}</td>
+            <td>
+              {% if s.mfa_verified %}
+                <span class="badge badge-success">Verified</span>
+              {% else %}
+                <span class="badge badge-warning">Pending</span>
+              {% endif %}
+            </td>
+            <td>{{ s.last_activity }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.revoke_session', session_id=s.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-danger btn-sm">Terminate</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No active sessions recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Recent Security Alerts</span>
+      <a href="{{ url_for('admin.security_logs') }}" class="btn btn-outline btn-sm">Manage Alerts</a>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>Alert</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for al in recent_alerts %}
+          <tr>
+            <td><span class="badge badge-{{ al.severity | lower }}">{{ al.severity }}</span></td>
+            <td>
+              <strong>{{ al.title }}</strong>
+              <div style="font-size: 0.78rem; color: var(--text-secondary);">{{ al.description }}</div>
+            </td>
+            <td>
+              {% if al.is_resolved %}
+                <span class="badge badge-success">Resolved</span>
+              {% else %}
+                <span class="badge badge-warning">Open</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3">No security alerts generated.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Security Activities -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Recent Security Activities</span>
+    <a href="{{ url_for('admin.security_logs') }}" class="btn btn-outline btn-sm">View All Logs</a>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>User</th>
+          <th>Event</th>
+          <th>Resource</th>
+          <th>IP</th>
+          <th>Status</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td>{{ log.timestamp }}</td>
+          <td><strong>{{ log.username }}</strong></td>
+          <td><code>{{ log.event_type }}</code></td>
+          <td>{{ log.resource_name }}</td>
+          <td><code>{{ log.ip_address }}</code></td>
+          <td><span class="badge badge-{{ log.status | lower }}">{{ log.status }}</span></td>
+          <td>{{ log.reason }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No security activity recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ZTNA_CHART_DATA = {
+    authMetrics: [
+      { label: "Auth Success", value: {{ stats.login_success }}, color: "#10b981" },
+      { label: "Auth Failed", value: {{ stats.login_failed }}, color: "#ef4444" },
+      { label: "Access Granted", value: {{ stats.granted_access }}, color: "#00f2fe" },
+      { label: "Blocked/Step-Up", value: {{ stats.denied_access }}, color: "#f59e0b" }
+    ],
+    deviceTrust: [
+      { label: "Trusted", value: {{ device_breakdown.trusted }}, color: "#10b981" },
+      { label: "Untrusted / Review", value: {{ device_breakdown.untrusted }}, color: "#f59e0b" },
+      { label: "Revoked", value: {{ device_breakdown.revoked }}, color: "#ef4444" }
+    ]
+  };
+</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

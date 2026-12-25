@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ resource.name }}{% endblock %}
+{% block topbar_title %}Protected Resource Gateway{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ resource.name }}</h1>
+    <p>{{ resource.description }}</p>
+  </div>
+  <a href="{{ url_for('user.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="alert alert-success" style="margin-bottom: 20px;">
+  <span>
+    <strong>ZTNA ACCESS GRANTED:</strong> All Zero Trust verification pillars passed for endpoint
+    <code>{{ resource.endpoint_url }}</code>.
+  </span>
+  <span class="badge badge-granted">Verified Session</span>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Zero Trust Policy Verification Trail</span>
+    </div>
+    <div class="pillar-list">
+      {% for chk in decision.checks %}
+      <div class="pillar-item passed">
+        <div>
+          <strong>{{ chk.pillar }}</strong>
+          <div style="font-size: 0.84rem; color: var(--text-secondary); margin-top: 3px;">{{ chk.detail }}</div>
+        </div>
+        <span class="badge badge-success">PASS</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Protected Internal Resource Payload</span>
+      <span class="badge badge-{{ resource.sensitivity_level | lower }}">{{ resource.sensitivity_level }}</span>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">
+      Live telemetry retrieved securely through the ZTNA Policy Enforcement Point:
+    </p>
+    <pre class="code-block">{{ payload_pretty }}</pre>
+  </div>
+</div>
+{% endblock %}

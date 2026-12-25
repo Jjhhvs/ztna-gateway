@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}MFA OTP Verification{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card">
+  <div class="auth-header">
+    <div class="brand-shield">OTP</div>
+    <h1>Multi-Factor Verification</h1>
+    <p>Verify the temporary 6-digit OTP for <strong>{{ user.username }}</strong></p>
+  </div>
+
+  <form method="POST" action="{{ url_for('auth.mfa_verify') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="form-group">
+      <label class="form-label" for="otp_code">6-Digit One-Time Password</label>
+      <input
+        type="text"
+        id="otp_code"
+        name="otp_code"
+        class="form-control"
+        maxlength="6"
+        pattern="\d{6}"
+        placeholder="Enter 6-digit OTP"
+        required
+        autofocus
+        style="text-align: center; font-size: 1.35rem; letter-spacing: 6px; font-weight: 700;"
+      />
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">Verify OTP &amp; Continue</button>
+  </form>
+
+  <div class="inline-actions" style="justify-content: space-between; margin-top: 14px;">
+    <form method="POST" action="{{ url_for('auth.mfa_resend') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline btn-sm">Generate New OTP</button>
+    </form>
+
+    <form method="POST" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-danger btn-sm">Cancel &amp; Logout</button>
+    </form>
+  </div>
+
+  {% if demo_mode and demo_otp %}
+  <div class="demo-box">
+    <strong>Simulated Out-of-Band OTP Delivery (Academic Demo Mode):</strong><br />
+    Temporary OTP Code: <code style="font-size: 1rem; color: #00f2fe;">{{ demo_otp }}</code><br />
+    <span style="font-size: 0.75rem; color: var(--text-muted);">
+      Note: Expires in 5 minutes. In production (<code>ZTNA_ENV=production</code>), OTPs are never displayed in the browser.
+    </span>
+  </div>
+  {% else %}
+  <div class="demo-box">
+    Check your registered out-of-band MFA channel (or server console in development) for your 6-digit OTP.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

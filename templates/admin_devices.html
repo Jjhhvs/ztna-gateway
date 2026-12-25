@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Device Trust Management{% endblock %}
+{% block topbar_title %}Device Trust &amp; Endpoint Posture Review{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Device Trust Management</h1>
+    <p>Review flagged endpoints, assign device trust levels, and approve or revoke device access.</p>
+  </div>
+  <input type="text" id="tableQuickSearch" class="form-control" style="max-width: 260px;" placeholder="Filter devices..." />
+</div>
+
+<div class="alert alert-info" style="margin-bottom: 18px;">
+  <span>
+    <strong>Simulated Device-Trust Posture Check:</strong> Endpoints are fingerprinted via HTTP User-Agent and browser hints.
+    New unknown devices are automatically flagged <code>untrusted</code> until verified by an administrator.
+  </span>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Registered Endpoints ({{ devices | length }})</span>
+  </div>
+  <div class="table-responsive">
+    <table data-filterable="true">
+      <thead>
+        <tr>
+          <th>Owner</th>
+          <th>Device &amp; Fingerprint</th>
+          <th>Browser / OS</th>
+          <th>IP Address</th>
+          <th>Trust Level</th>
+          <th>Status</th>
+          <th>Administrator Review Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dev in devices %}
+        <tr>
+          <td>
+            <strong>{{ dev.username }}</strong>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ dev.role }}</div>
+          </td>
+          <td>
+            {{ dev.device_name }}
+            {% if current_device and dev.id == current_device.id %}
+              <span class="badge badge-info">Your Browser</span>
+            {% endif %}
+            {% if dev.is_flagged %}
+              <span class="badge badge-warning">Flagged</span>
+            {% endif %}
+            <div style="font-size: 0.74rem; color: var(--text-muted);"><code>{{ dev.device_fingerprint[:16] }}...</code></div>
+          </td>
+          <td>{{ dev.browser }} / {{ dev.os_name }}</td>
+          <td><code>{{ dev.ip_address }}</code></td>
+          <td><span class="badge badge-info">{{ dev.trust_level }}</span></td>
+          <td>
+            <span class="badge badge-{{ dev.trust_status }}">{{ dev.trust_status }}</span>
+            {% if dev.verified_by %}
+              <div style="font-size: 0.72rem; color: var(--text-muted);">by {{ dev.verified_by }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="inline-actions">
+              <form method="POST" action="{{ url_for('admin.update_device_status', device_id=dev.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="trust_status" value="trusted" />
+                <input type="hidden" name="trust_level" value="high" />
+                <button type="submit" class="btn btn-success btn-sm">Trust (High)</button>
+              </form>
+              <form method="POST" action="{{ url_for('admin.update_device_status', device_id=dev.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="trust_status" value="untrusted" />
+                <input type="hidden" name="trust_level" value="medium" />
+                <button type="submit" class="btn btn-warning btn-sm">Untrust</button>
+              </form>
+              <form method="POST" action="{{ url_for('admin.update_device_status', device_id=dev.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="trust_status" value="revoked" />
+                <input type="hidden" name="trust_level" value="low" />
+                <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No endpoints registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SECUREGATE{% endblock %} | SECUREGATE ZTNA Gateway</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  {% if current_user and mfa_verified %}
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="ztnaSidebar">
+      <div class="brand-box">
+        <div class="brand-shield">SG</div>
+        <div>
+          <div class="brand-title">SECUREGATE</div>
+          <div class="brand-sub">Zero Trust Gateway</div>
+        </div>
+      </div>
+
+      <div class="nav-section-label">User Portal</div>
+      <ul class="nav-links">
+        <li>
+          <a href="{{ url_for('user.dashboard') }}" class="nav-link {% if request.endpoint == 'user.dashboard' %}active{% endif %}">
+            <span>&#128737;</span> User Dashboard
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('user.my_devices') }}" class="nav-link {% if request.endpoint == 'user.my_devices' %}active{% endif %}">
+            <span>&#128187;</span> My Devices
+          </a>
+        </li>
+      </ul>
+
+      {% if current_user.role == 'admin' %}
+      <div class="nav-section-label" style="margin-top: 14px;">Admin SOC Console</div>
+      <ul class="nav-links">
+        <li>
+          <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+            <span>&#128202;</span> Admin Dashboard
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.manage_users') }}" class="nav-link {% if request.endpoint == 'admin.manage_users' %}active{% endif %}">
+            <span>&#128101;</span> Users &amp; Policies
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.manage_devices') }}" class="nav-link {% if request.endpoint == 'admin.manage_devices' %}active{% endif %}">
+            <span>&#128274;</span> Device Verification
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.security_logs') }}" class="nav-link {% if request.endpoint == 'admin.security_logs' %}active{% endif %}">
+            <span>&#128220;</span> Logs &amp; Alerts
+          </a>
+        </li>
+      </ul>
+      {% endif %}
+
+      <div class="sidebar-footer">
+        <div class="user-mini-card">
+          <div class="user-mini-name">{{ current_user.full_name }}</div>
+          <div class="user-mini-meta">
+            <span>@{{ current_user.username }}</span>
+            <span class="badge badge-info">{{ current_user.role }}</span>
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-danger btn-block btn-sm">Secure Logout</button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle Menu">&#9776;</button>
+          <span class="topbar-title">{% block topbar_title %}Zero Trust Control Plane{% endblock %}</span>
+        </div>
+        <div class="topbar-badges">
+          <span class="badge badge-success"><span class="status-dot pulse-green"></span>MFA Verified</span>
+          {% if current_device %}
+            <span class="badge badge-{{ current_device.trust_status }}" title="Simulated Device-Trust Posture Check">
+              <span class="status-dot {% if current_device.trust_status == 'trusted' %}pulse-green{% elif current_device.trust_status == 'revoked' %}pulse-red{% else %}pulse-amber{% endif %}"></span>
+              Device: {{ current_device.trust_status }} ({{ current_device.trust_level }})
+            </span>
+          {% else %}
+            <span class="badge badge-warning"><span class="status-dot pulse-amber"></span>Device: Unverified</span>
+          {% endif %}
+          <span class="badge badge-info">Role: {{ current_user.role }}</span>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                  <span>{{ message }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% else %}
+  <!-- Unauthenticated / MFA Challenge Layout -->
+  <div class="auth-wrapper">
+    <div class="auth-container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                <span>{{ message }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block auth_content %}{% endblock %}
+    </div>
+  </div>
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
